@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field %}
+{% block title %}{{ heading }}{% endblock %}
+{% block page_heading %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="panel">
+    <form class="stack-form" method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.full_name) }}
+        {{ field(form.email) }}
+        {{ field(form.phone) }}
+        <p class="form-note">A phone must contain digits and no letters. The database trigger rejects a value such as <code>-------</code> even if the form is bypassed.</p>
+        <div class="actions">
+            <button class="btn-accent" type="submit">Save customer</button>
+            <a class="btn-ghost" href="{{ url_for('customers.index') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_heading %}Analytics{% endblock %}
+{% block content %}
+<section class="stat-grid">
+    <article class="stat-card"><p class="stat-label">Games</p><p class="stat-value">{{ report.summary.total_games }}</p></article>
+    <article class="stat-card"><p class="stat-label">Physical copies</p><p class="stat-value">{{ report.summary.total_copies }}</p></article>
+    <article class="stat-card"><p class="stat-label">Customers</p><p class="stat-value">{{ report.summary.total_customers }}</p></article>
+    <article class="stat-card"><p class="stat-label">Rentals</p><p class="stat-value">{{ report.summary.total_rentals }}</p></article>
+    <article class="stat-card"><p class="stat-label">Active</p><p class="stat-value">{{ report.summary.active_rentals }}</p></article>
+    <article class="stat-card {% if report.summary.overdue_rentals %}is-alert{% endif %}"><p class="stat-label">Overdue</p><p class="stat-value">{{ report.summary.overdue_rentals }}</p></article>
+    <article class="stat-card"><p class="stat-label">Recorded fees</p><p class="stat-value">₹{{ report.summary.total_fees|money }}</p></article>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Rental fee statistics</h2>
+            <p>COUNT, SUM, AVG, MIN and MAX over the fee stored on each rental.</p>
+        </div>
+    </div>
+    <div class="stat-grid">
+        <article class="stat-card"><p class="stat-label">Average fee</p><p class="stat-value">₹{{ report.fee_stats.average_fee|money }}</p></article>
+        <article class="stat-card"><p class="stat-label">Lowest fee</p><p class="stat-value">₹{{ report.fee_stats.lowest_fee|money }}</p></article>
+        <article class="stat-card"><p class="stat-label">Highest fee</p><p class="stat-value">₹{{ report.fee_stats.highest_fee|money }}</p></article>
+    </div>
+</section>
+
+<section class="panel" id="most-rented">
+    <div class="panel-head">
+        <div>
+            <h2>1. Most rented games</h2>
+            <p>Read from <code>v_game_rental_summary</code>, so copy rows cannot inflate the count.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.charts.mostRented.labels %}
+        <div class="chart-box"><canvas id="chartMostRented"></canvas></div>
+        {% else %}
+        <p class="empty-state">No game has been rented yet.</p>
+        {% endif %}
+        {% if report.most_rented %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Title</th><th>Genre</th><th>Rentals</th><th>Fees</th></tr></thead>
+                <tbody>
+                    {% for row in report.most_rented %}
+                    <tr>
+                        <td>{{ row.title }}</td>
+                        <td>{{ row.genre }}</td>
+                        <td>{{ row.total_rental_count }}</td>
+                        <td>₹{{ row.total_recorded_rental_fees|money }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Games rented more than the average game</h2>
+            <p>A correlated subquery counts each game, then compares it with the average across all games, including games at zero.</p>
+        </div>
+    </div>
+    {% if report.above_average_games %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Title</th><th>Rentals</th></tr></thead>
+            <tbody>
+                {% for row in report.above_average_games %}
+                <tr><td>{{ row.title }}</td><td>{{ row.rental_count }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No game is above the average rental count.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="genres">
+    <div class="panel-head">
+        <div>
+            <h2>2. Most popular genres</h2>
+            <p>Rentals joined through copies and games, then grouped by genre.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.charts.genres.labels %}
+        <div class="chart-box"><canvas id="chartGenres"></canvas></div>
+        {% else %}
+        <p class="empty-state">No genre has a rental yet.</p>
+        {% endif %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Genre</th><th>Rentals</th></tr></thead>
+                <tbody>
+                    {% for row in report.genres %}
+                    <tr><td>{{ row.genre_name }}</td><td>{{ row.rental_count }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="2">No genres are defined.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="panel" id="revenue-genre">
+    <div class="panel-head">
+        <div>
+            <h2>3. Revenue by genre</h2>
+            <p>Sum of the fee recorded on each rental. A later price change does not rewrite these figures.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.charts.revenue.labels %}
+        <div class="chart-box"><canvas id="chartRevenue"></canvas></div>
+        {% else %}
+        <p class="empty-state">No rental fees have been recorded.</p>
+        {% endif %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Genre</th><th>Recorded fees</th></tr></thead>
+                <tbody>
+                    {% for row in report.revenue_by_genre %}
+                    <tr><td>{{ row.genre_name }}</td><td>₹{{ row.revenue|money }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="panel" id="monthly">
+    <div class="panel-head">
+        <div>
+            <h2>4. Monthly rental trends</h2>
+            <p>From <code>v_monthly_rental_revenue</code>, grouped with <code>DATE_FORMAT</code>.</p>
+        </div>
+    </div>
+    {% if report.charts.monthly.labels %}
+    <div class="chart-box mb-3"><canvas id="chartMonthly"></canvas></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Month</th><th>Rentals</th><th>Fees</th><th>Average fee</th></tr></thead>
+            <tbody>
+                {% for row in report.monthly %}
+                <tr>
+                    <td>{{ row.rental_month }}</td>
+                    <td>{{ row.number_of_rentals }}</td>
+                    <td>₹{{ row.total_recorded_rental_fees|money }}</td>
+                    <td>₹{{ row.average_rental_fee|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Monthly trends appear after the first rental.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="repeat-customers">
+    <div class="panel-head">
+        <div>
+            <h2>5. Repeat customers</h2>
+            <p><code>GROUP BY</code> customer, then <code>HAVING COUNT(*) &gt; 1</code>.</p>
+        </div>
+    </div>
+    {% if report.repeat_customers %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Customer</th><th>Email</th><th>Rentals</th><th>Fees</th></tr></thead>
+            <tbody>
+                {% for row in report.repeat_customers %}
+                <tr>
+                    <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                    <td>{{ row.email }}</td>
+                    <td>{{ row.rental_count }}</td>
+                    <td>₹{{ row.total_fees|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No customer has rented more than once yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="spenders">
+    <div class="panel-head">
+        <div>
+            <h2>6. Customers with the highest recorded fees</h2>
+            <p>The second table keeps only customers whose total is above the average customer total.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.charts.spenders.labels %}
+        <div class="chart-box"><canvas id="chartSpenders"></canvas></div>
+        {% else %}
+        <p class="empty-state">No customer spending has been recorded.</p>
+        {% endif %}
+        <div>
+            <h3 class="h6">Above the average customer total</h3>
+            {% if report.above_average_spenders %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Customer</th><th>Total</th></tr></thead>
+                    <tbody>
+                        {% for row in report.above_average_spenders %}
+                        <tr>
+                            <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                            <td>₹{{ row.total_spent|money }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">Nobody is above the average, or there are no rentals.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="panel" id="overdue">
+    <div class="panel-head">
+        <div>
+            <h2>7. Overdue rental analysis</h2>
+            <p><code>returned_at IS NULL</code> and <code>due_date &lt; CURRENT_DATE</code>. Days overdue use <code>DATEDIFF</code>.</p>
+        </div>
+    </div>
+    {% if report.overdue %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Customer</th><th>Game</th><th>Copy</th><th>Due</th><th>Days overdue</th><th>Fee</th></tr></thead>
+            <tbody>
+                {% for row in report.overdue %}
+                <tr>
+                    <td>{{ row.full_name }}</td>
+                    <td>{{ row.title }}</td>
+                    <td>{{ row.copy_code }}</td>
+                    <td>{{ row.due_date|when }}</td>
+                    <td>{{ row.days_overdue }}</td>
+                    <td>₹{{ row.rental_fee|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No rental is overdue.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="utilisation">
+    <div class="panel-head">
+        <div>
+            <h2>8. Inventory utilisation</h2>
+            <p>Share of Active copies that are currently out. Maintenance and retired copies are reported separately.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.utilisation.active_copies %}
+        <div class="chart-box"><canvas id="chartUtilisation"></canvas></div>
+        {% else %}
+        <p class="empty-state">There are no Active copies to measure.</p>
+        {% endif %}
+        <div class="stat-grid">
+            <article class="stat-card"><p class="stat-label">Utilisation</p><p class="stat-value">{{ report.utilisation.utilisation_pct }}%</p></article>
+            <article class="stat-card"><p class="stat-label">Out now</p><p class="stat-value">{{ report.utilisation.currently_rented }}</p></article>
+            <article class="stat-card"><p class="stat-label">Available</p><p class="stat-value">{{ report.utilisation.available }}</p></article>
+            <article class="stat-card"><p class="stat-label">Maintenance</p><p class="stat-value">{{ report.utilisation.maintenance_copies }}</p></article>
+            <article class="stat-card"><p class="stat-label">Retired</p><p class="stat-value">{{ report.utilisation.retired_copies }}</p></article>
+        </div>
+    </div>
+</section>
+
+<section class="panel" id="never-rented">
+    <div class="panel-head">
+        <div>
+            <h2>9 and 10. Never rented</h2>
+            <p>Games use <code>NOT EXISTS</code>. Copies use a <code>LEFT JOIN</code> and keep the rows whose rental id is NULL.</p>
+        </div>
+    </div>
+    <div class="split">
+        <div>
+            <h3 class="h6">Games never rented</h3>
+            {% if report.never_rented_games %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Title</th><th>Genre</th><th>Platform</th></tr></thead>
+                    <tbody>
+                        {% for row in report.never_rented_games %}
+                        <tr>
+                            <td><a href="{{ url_for('games.detail', game_id=row.game_id) }}">{{ row.title }}</a></td>
+                            <td>{{ row.genre_name }}</td>
+                            <td>{{ row.platform_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">Every game has at least one rental.</p>
+            {% endif %}
+        </div>
+        <div>
+            <h3 class="h6">Copies never rented</h3>
+            {% if report.never_rented_copies %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Code</th><th>Game</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for row in report.never_rented_copies %}
+                        <tr>
+                            <td>{{ row.copy_code }}</td>
+                            <td>{{ row.title }}</td>
+                            <td>{{ row.operational_status }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">Every copy has been rented at least once.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="panel" id="reuse">
+    <div class="panel-head">
+        <div>
+            <h2>11 and 12. Copy reuse</h2>
+            <p>Highest reuse comes from <code>v_copy_reuse_summary</code>. The percentage is copies with more than one rental, divided by all copies.</p>
+        </div>
+    </div>
+    <div class="stat-grid mb-3">
+        <article class="stat-card"><p class="stat-label">Rented more than once</p><p class="stat-value">{{ report.reuse.copies_rented_more_than_once }}</p></article>
+        <article class="stat-card"><p class="stat-label">Share of inventory</p><p class="stat-value">{{ report.reuse.reuse_pct }}%</p></article>
+        <article class="stat-card"><p class="stat-label">Copies in stock</p><p class="stat-value">{{ report.reuse.total_copies }}</p></article>
+    </div>
+    <div class="split">
+        {% if report.charts.reuse.labels %}
+        <div class="chart-box"><canvas id="chartReuse"></canvas></div>
+        {% else %}
+        <p class="empty-state">No copy has a rental history yet.</p>
+        {% endif %}
+        {% if report.highest_reuse %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Copy</th><th>Game</th><th>Rentals</th><th>Completed</th></tr></thead>
+                <tbody>
+                    {% for row in report.highest_reuse %}
+                    <tr>
+                        <td>{{ row.copy_code }}</td>
+                        <td>{{ row.game_title }}</td>
+                        <td>{{ row.total_rentals }}</td>
+                        <td>{{ row.completed_rentals }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="panel sustainability" id="sustainability">
+    <div class="panel-head">
+        <div>
+            <h2>Circular use of the same copies</h2>
+            <p>Renting a copy that already exists can avoid another new purchase and the packaging that would come with it. These figures count that reuse. They are not carbon or packaging estimates, because this database does not contain manufacturing data.</p>
+        </div>
+    </div>
+    <div class="stat-grid mb-3">
+        <article class="stat-card"><p class="stat-label">Completed rentals</p><p class="stat-value">{{ report.reuse.completed_rentals }}</p></article>
+        <article class="stat-card"><p class="stat-label">Copies reused more than once</p><p class="stat-value">{{ report.reuse.copies_rented_more_than_once }}</p></article>
+        <article class="stat-card"><p class="stat-label">Inventory reused more than once</p><p class="stat-value">{{ report.reuse.reuse_pct }}%</p></article>
+    </div>
+    <h3 class="h6">Most frequently reused games</h3>
+    {% if report.reused_games %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Game</th><th>Times rented</th></tr></thead>
+            <tbody>
+                {% for row in report.reused_games %}
+                <tr><td>{{ row.title }}</td><td>{{ row.times_rented }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No game has been rented more than once yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="er-diagram">
+    <div class="panel-head">
+        <div>
+            <h2>Entity-relationship diagram</h2>
+            <p>Six business entities. A genre classifies many games. A platform runs many games. A game is stocked as many physical copies. A customer places many rentals. A copy is borrowed in many rentals over time, and only one of those can be active.</p>
+        </div>
+    </div>
+    <div class="diagram-wrap">
+        <pre class="mermaid">
+erDiagram
+    GENRES ||--o{ GAMES : classifies
+    PLATFORMS ||--o{ GAMES : "runs on"
+    GAMES ||--o{ GAME_COPIES : "is stocked as"
+    CUSTOMERS ||--o{ RENTALS : places
+    GAME_COPIES ||--o{ RENTALS : "is borrowed in"
+    GENRES {
+        int genre_id PK
+        varchar genre_name UK
+    }
+    PLATFORMS {
+        int platform_id PK
+        varchar platform_name UK
+    }
+    GAMES {
+        int game_id PK
+        varchar title
+        year release_year
+        int genre_id FK
+        int platform_id FK
+    }
+    GAME_COPIES {
+        int copy_id PK
+        int game_id FK
+        varchar copy_code UK
+        enum condition_rating
+        enum operational_status
+    }
+    CUSTOMERS {
+        int customer_id PK
+        varchar full_name
+        varchar email UK
+        varchar phone
+        timestamp created_at
+    }
+    RENTALS {
+        int rental_id PK
+        int customer_id FK
+        int copy_id FK
+        datetime rented_at
+        date due_date
+        datetime returned_at
+        decimal rental_fee
+        int active_copy_id UK
+    }
+        </pre>
+    </div>
+    <p class="form-note mt-3"><code>active_copy_id</code> is a generated column. It is not typed in. Availability and overdue status are not columns. <code>Rental_Snapshots</code> is an event log, not a seventh business entity.</p>
+</section>
+
+<section class="panel" id="six-table-join">
+    <div class="panel-head">
+        <div>
+            <h2>Join across all six tables</h2>
+            <p>Each rental row is joined to its customer, copy, game, genre and platform. All six joins are inner joins because every foreign key is required.</p>
+        </div>
+    </div>
+    {% if report.register %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>When</th><th>Customer</th><th>Game</th><th>Genre</th><th>Platform</th><th>Copy</th><th>Fee</th></tr></thead>
+            <tbody>
+                {% for row in report.register %}
+                <tr>
+                    <td>{{ row.rented_at|when }}</td>
+                    <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                    <td><a href="{{ url_for('games.detail', game_id=row.game_id) }}">{{ row.title }}</a></td>
+                    <td>{{ row.genre_name }}</td>
+                    <td>{{ row.platform_name }}</td>
+                    <td>{{ row.copy_code }}</td>
+                    <td>₹{{ row.rental_fee|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No rentals have been recorded yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="availability-join">
+    <div class="panel-head">
+        <div>
+            <h2>Copy availability</h2>
+            <p>A left join keeps every copy. The customer column is filled only when that copy has a rental with no return time. Maintenance and Retired copies stay unavailable even if nobody holds them.</p>
+        </div>
+    </div>
+    {% if report.availability %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Copy</th><th>Game</th><th>Platform</th><th>Status</th><th>Availability</th><th>Held by</th></tr></thead>
+            <tbody>
+                {% for row in report.availability %}
+                <tr>
+                    <td>{{ row.copy_code }}</td>
+                    <td>{{ row.title }}</td>
+                    <td>{{ row.platform_name }}</td>
+                    <td>{{ row.operational_status }}</td>
+                    <td>{{ row.availability }}</td>
+                    <td>{{ row.held_by|blank }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No physical copies have been added yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="platform-revenue">
+    <div class="panel-head">
+        <div>
+            <h2>Recorded fees by platform</h2>
+            <p>Platforms are left-joined to games, copies and rentals, then grouped. A platform with no rentals stays in the list at zero.</p>
+        </div>
+    </div>
+    <div class="split">
+        {% if report.charts.platforms.labels %}
+        <div class="chart-box"><canvas id="chartPlatforms"></canvas></div>
+        {% else %}
+        <p class="empty-state">No platform has a recorded fee yet.</p>
+        {% endif %}
+        {% if report.platforms %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Platform</th><th>Rentals</th><th>Fees</th></tr></thead>
+                <tbody>
+                    {% for row in report.platforms %}
+                    <tr>
+                        <td>{{ row.platform_name }}</td>
+                        <td>{{ row.rental_count }}</td>
+                        <td>₹{{ row.recorded_fees|money }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="panel" id="genre-loyalty">
+    <div class="panel-head">
+        <div>
+            <h2>Customers who repeat a genre</h2>
+            <p>Customers, rentals, copies, games and genres are joined, then grouped. <code>HAVING</code> keeps only a customer and genre pair rented at least twice.</p>
+        </div>
+    </div>
+    {% if report.genre_loyalty %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Customer</th><th>Genre</th><th>Times rented</th></tr></thead>
+            <tbody>
+                {% for row in report.genre_loyalty %}
+                <tr>
+                    <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                    <td>{{ row.genre_name }}</td>
+                    <td>{{ row.times_rented }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Nobody has rented the same genre twice yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="snapshots">
+    <div class="panel-head">
+        <div>
+            <h2>Scheduled event</h2>
+            <p><code>ev_daily_rental_snapshot</code> inserts one row a day into <code>Rental_Snapshots</code>. The event scheduler is {{ report.objects.scheduler }}. Live overdue counts on this page still come from <code>Rentals</code>, not from this log.</p>
+        </div>
+        <form method="post" action="{{ url_for('analytics.snapshot') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn-accent" type="submit">Record snapshot</button>
+        </form>
+    </div>
+    {% if report.objects.events %}
+    <div class="table-wrap mb-3">
+        <table class="table">
+            <thead><tr><th>Event</th><th>Status</th><th>Cadence</th></tr></thead>
+            <tbody>
+                {% for row in report.objects.events %}
+                <tr>
+                    <td>{{ row.object_name }}</td>
+                    <td>{{ row.status }}</td>
+                    <td>Every {{ row.cadence|lower }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No scheduled event is installed. Run the database initialisation again.</p>
+    {% endif %}
+    {% if report.snapshots %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Captured</th><th>Active</th><th>Overdue</th><th>Fees</th><th>Source</th></tr></thead>
+            <tbody>
+                {% for row in report.snapshots %}
+                <tr>
+                    <td>{{ row.captured_at|when }}</td>
+                    <td>{{ row.active_rentals }}</td>
+                    <td>{{ row.overdue_rentals }}</td>
+                    <td>₹{{ row.recorded_fees|money }}</td>
+                    <td>{{ row.source_note }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No snapshot has been recorded yet.</p>
+    {% endif %}
+</section>
+
+<section class="panel" id="triggers">
+    <div class="panel-head">
+        <div>
+            <h2>Triggers</h2>
+            <p><code>trg_customers_before_insert</code> and <code>trg_customers_before_update</code> call <code>sp_validate_customer</code>. A phone with no digits, or with letters, is rejected. <code>trg_rentals_before_insert</code> and <code>trg_rentals_before_update</code> call <code>sp_require_active_copy</code>, so an open rental of a Maintenance or Retired copy is rejected. Returned history of those copies is kept.</p>
+        </div>
+    </div>
+    {% if report.objects.triggers %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Trigger</th><th>When</th><th>Table</th></tr></thead>
+            <tbody>
+                {% for row in report.objects.triggers %}
+                <tr>
+                    <td>{{ row.object_name }}</td>
+                    <td>{{ row.timing }}</td>
+                    <td>{{ row.on_table }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No triggers are installed. Run the database initialisation again.</p>
+    {% endif %}
+    <p class="form-note mt-3">The full statements are on the <a href="{{ url_for('analytics.sql_library') }}">SQL library</a> page.</p>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Catalogue summary</h2>
+            <p>Every game, including titles that have never been rented, from <code>v_game_rental_summary</code>.</p>
+        </div>
+    </div>
+    {% if report.catalogue %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Title</th><th>Genre</th><th>Platform</th><th>Copies</th><th>Rentals</th><th>Fees</th></tr></thead>
+            <tbody>
+                {% for row in report.catalogue %}
+                <tr>
+                    <td><a href="{{ url_for('games.detail', game_id=row.game_id) }}">{{ row.title }}</a></td>
+                    <td>{{ row.genre }}</td>
+                    <td>{{ row.platform }}</td>
+                    <td>{{ row.total_physical_copies }}</td>
+                    <td>{{ row.total_rental_count }}</td>
+                    <td>₹{{ row.total_recorded_rental_fees|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">The catalogue is empty.</p>
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "dark", securityLevel: "strict" });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script id="analytics-data" type="application/json">{{ report.charts|tojson }}</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

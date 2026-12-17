@@ -1,0 +1,27 @@
+<nav class="side-nav" aria-label="Main">
+    <a class="side-link {% if request.blueprint == 'dashboard' %}is-active{% endif %}" href="{{ url_for('dashboard.index') }}">
+        <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+    </a>
+    <a class="side-link {% if request.blueprint == 'games' %}is-active{% endif %}" href="{{ url_for('games.index') }}">
+        <i class="bi bi-controller"></i><span>Catalogue</span>
+    </a>
+    <a class="side-link {% if request.blueprint == 'customers' %}is-active{% endif %}" href="{{ url_for('customers.index') }}">
+        <i class="bi bi-people"></i><span>Customers</span>
+    </a>
+    <a class="side-link {% if request.blueprint == 'inventory' %}is-active{% endif %}" href="{{ url_for('inventory.index') }}">
+        <i class="bi bi-box-seam"></i><span>Inventory</span>
+    </a>
+    <a class="side-link {% if request.blueprint == 'rentals' %}is-active{% endif %}" href="{{ url_for('rentals.index') }}">
+        <i class="bi bi-arrow-left-right"></i><span>Rentals</span>
+    </a>
+    <a class="side-link {% if request.endpoint == 'analytics.index' %}is-active{% endif %}" href="{{ url_for('analytics.index') }}">
+        <i class="bi bi-bar-chart"></i><span>Analytics</span>
+    </a>
+    <a class="side-link {% if request.endpoint == 'analytics.sql_library' %}is-active{% endif %}" href="{{ url_for('analytics.sql_library') }}">
+        <i class="bi bi-database"></i><span>SQL library</span>
+    </a>
+</nav>
+<form class="sidebar-foot" method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn-ghost w-100" type="submit">Sign out</button>
+</form>
