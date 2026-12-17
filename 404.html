@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block page_heading %}Page not found{% endblock %}
+{% block content %}
+<section class="panel">
+    <h2>That page is not in GameLoop.</h2>
+    <p class="muted">Check the address, or go back to the dashboard.</p>
+    <a class="btn-accent" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+</section>
+{% endblock %}

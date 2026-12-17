@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_heading %}Dashboard{% endblock %}
+{% block content %}
+<section class="stat-grid">
+    {% for card in cards %}
+    <a class="stat-card {% if card.alert %}is-alert{% endif %}" href="{{ card.href }}">
+        <p class="stat-label">{{ card.label }}</p>
+        <p class="stat-value">{{ card.value }}</p>
+    </a>
+    {% endfor %}
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Monthly recorded fees</h2>
+            <p>Taken from the view <code>v_monthly_rental_revenue</code>.</p>
+        </div>
+        <a class="btn-accent" href="{{ url_for('rentals.create') }}">New rental</a>
+    </div>
+    {% if chart.labels %}
+    <div class="chart-box"><canvas id="chartDashboardMonthly"></canvas></div>
+    {% else %}
+    <p class="empty-state">No rentals yet, so there is no monthly trend to draw.</p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Recent rentals</h2>
+            <p>The newest transactions, with customer and game details joined in.</p>
+        </div>
+    </div>
+    {% if recent %}
+    <div class="table-wrap">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Customer</th>
+                    <th>Game</th>
+                    <th>Copy</th>
+                    <th>Fee</th>
+                    <th>State</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in recent %}
+                <tr>
+                    <td>{{ row.rented_at|when }}</td>
+                    <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                    <td><a href="{{ url_for('games.detail', game_id=row.game_id) }}">{{ row.title }}</a></td>
+                    <td>{{ row.copy_code }}</td>
+                    <td>₹{{ row.rental_fee|money }}</td>
+                    <td><span class="status status-{{ row.rental_state|lower }}">{{ row.rental_state }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No rentals have been recorded yet.</p>
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script id="dashboard-data" type="application/json">{{ chart|tojson }}</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

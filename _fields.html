@@ -1,0 +1,13 @@
+{% macro field(f) %}
+<div class="mb-3">
+    {{ f.label(class="form-label") }}
+    {% if f.type == "SelectField" %}
+        {{ f(class="form-select") }}
+    {% else %}
+        {{ f(class="form-control") }}
+    {% endif %}
+    {% for error in f.errors %}
+        <div class="field-error">{{ error }}</div>
+    {% endfor %}
+</div>
+{% endmacro %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field %}
+{% block title %}Genres and platforms{% endblock %}
+{% block page_heading %}Genres and platforms{% endblock %}
+{% block content %}
+<div class="card-grid">
+    <section class="panel">
+        <h2>Add a genre</h2>
+        <form method="post" novalidate>
+            {{ genre_form.hidden_tag() }}
+            {{ field(genre_form.genre_name) }}
+            <button class="btn-accent" type="submit" name="action" value="add-genre">Add genre</button>
+        </form>
+        <div class="table-wrap mt-3">
+            <table class="table">
+                <thead><tr><th>Genre</th><th>Games</th><th></th></tr></thead>
+                <tbody>
+                    {% for genre in genres %}
+                    <tr>
+                        <td>{{ genre.genre_name }}</td>
+                        <td>{{ genre.game_count }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('games.delete_genre', genre_id=genre.genre_id) }}" onsubmit="return confirm('Remove this genre?');">
+                                {{ delete_form.hidden_tag() }}
+                                <button class="btn-danger-soft" type="submit">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Add a platform</h2>
+        <form method="post" novalidate>
+            {{ platform_form.hidden_tag() }}
+            {{ field(platform_form.platform_name) }}
+            <button class="btn-accent" type="submit" name="action" value="add-platform">Add platform</button>
+        </form>
+        <div class="table-wrap mt-3">
+            <table class="table">
+                <thead><tr><th>Platform</th><th>Games</th><th></th></tr></thead>
+                <tbody>
+                    {% for platform in platforms %}
+                    <tr>
+                        <td>{{ platform.platform_name }}</td>
+                        <td>{{ platform.game_count }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('games.delete_platform', platform_id=platform.platform_id) }}" onsubmit="return confirm('Remove this platform?');">
+                                {{ delete_form.hidden_tag() }}
+                                <button class="btn-danger-soft" type="submit">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<p class="help">A genre or platform that is already used by a game cannot be removed. The foreign key uses ON DELETE RESTRICT.</p>
+{% endblock %}

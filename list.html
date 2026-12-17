@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block page_heading %}Customers{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Customer register</h2>
+            <p>Search by name, email or phone. Rental counts are calculated with a join.</p>
+        </div>
+        <a class="btn-accent" href="{{ url_for('customers.create') }}">Add customer</a>
+    </div>
+    <form class="toolbar mb-3" method="get">
+        <div>
+            <label class="form-label" for="q">Search</label>
+            <input class="form-control" id="q" name="q" value="{{ term }}" placeholder="Name, email or phone">
+        </div>
+        <button class="btn-accent" type="submit">Search</button>
+        {% if term %}<a class="btn-ghost" href="{{ url_for('customers.index') }}">Clear</a>{% endif %}
+    </form>
+    {% if customers %}
+    <div class="table-wrap">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Rentals</th>
+                    <th>Joined</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in customers %}
+                <tr>
+                    <td><a href="{{ url_for('customers.detail', customer_id=row.customer_id) }}">{{ row.full_name }}</a></td>
+                    <td>{{ row.email }}</td>
+                    <td>{{ row.phone|blank }}</td>
+                    <td>{{ row.rental_count }}</td>
+                    <td>{{ row.created_at|when }}</td>
+                    <td class="actions">
+                        <a href="{{ url_for('customers.edit', customer_id=row.customer_id) }}">Edit</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No customers match this search.</p>
+    {% endif %}
+</section>
+{% endblock %}

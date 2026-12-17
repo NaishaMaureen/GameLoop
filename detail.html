@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.full_name }}{% endblock %}
+{% block page_heading %}{{ customer.full_name }}{% endblock %}
+{% block content %}
+<section class="stat-grid">
+    <article class="stat-card">
+        <p class="stat-label">Email</p>
+        <p class="stat-value" style="font-size:1.05rem">{{ customer.email }}</p>
+    </article>
+    <article class="stat-card">
+        <p class="stat-label">Phone</p>
+        <p class="stat-value" style="font-size:1.05rem">{{ customer.phone|blank }}</p>
+    </article>
+    <article class="stat-card">
+        <p class="stat-label">Rentals</p>
+        <p class="stat-value">{{ customer.rental_count }}</p>
+    </article>
+    <article class="stat-card">
+        <p class="stat-label">Recorded fees</p>
+        <p class="stat-value">₹{{ customer.total_fees|money }}</p>
+    </article>
+</section>
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Rental history</h2>
+            <p>Joined to the physical copy and the game title. Overdue is calculated from the due date.</p>
+        </div>
+        <a class="btn-accent" href="{{ url_for('customers.edit', customer_id=customer.customer_id) }}">Edit customer</a>
+    </div>
+    {% if history %}
+    <div class="table-wrap">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Rented</th>
+                    <th>Game</th>
+                    <th>Copy</th>
+                    <th>Due</th>
+                    <th>Returned</th>
+                    <th>Fee</th>
+                    <th>State</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in history %}
+                <tr>
+                    <td>{{ row.rented_at|when }}</td>
+                    <td>{{ row.title }}</td>
+                    <td>{{ row.copy_code }}</td>
+                    <td>{{ row.due_date|when }}</td>
+                    <td>{{ row.returned_at|when }}</td>
+                    <td>₹{{ row.rental_fee|money }}</td>
+                    <td><span class="status status-{{ row.rental_state|lower }}">{{ row.rental_state }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty-state">This customer has not rented a game yet.</p>
+    {% endif %}
+</section>
+{% endblock %}
