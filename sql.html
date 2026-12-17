@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}SQL library{% endblock %}
+{% block page_heading %}SQL library{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h2>Where the SQL lives</h2>
+            <p>GameLoop does not include a box that runs whatever SQL you type. That would let a page delete rows. The statements below are the ones the application and the database already use. Analytics runs its own copies of the report queries. This page shows the source files and the trigger, procedure and event objects installed in MySQL.</p>
+        </div>
+    </div>
+    <p>The event scheduler is <strong>{{ objects.scheduler }}</strong>.</p>
+    {% if objects.triggers %}
+    <div class="table-wrap mb-3">
+        <table class="table">
+            <thead><tr><th>Trigger</th><th>When</th><th>Table</th></tr></thead>
+            <tbody>
+                {% for row in objects.triggers %}
+                <tr><td>{{ row.object_name }}</td><td>{{ row.timing }}</td><td>{{ row.on_table }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    {% if objects.events %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Event</th><th>Status</th><th>Cadence</th><th>Statement</th></tr></thead>
+            <tbody>
+                {% for row in objects.events %}
+                <tr>
+                    <td>{{ row.object_name }}</td>
+                    <td>{{ row.status }}</td>
+                    <td>Every {{ row.cadence|lower }}</td>
+                    <td><code>{{ row.definition }}</code></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+
+{% for file in files %}
+<section class="panel" id="{{ file.name }}">
+    <div class="panel-head">
+        <div>
+            <h2><code>sql/{{ file.name }}</code></h2>
+        </div>
+    </div>
+    <pre class="sql-block">{{ file.body }}</pre>
+</section>
+{% endfor %}
+{% endblock %}
